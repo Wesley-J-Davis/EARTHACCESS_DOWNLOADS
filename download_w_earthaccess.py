@@ -16,7 +16,7 @@ def setup_logging(verbose):
     """
     log_level = logging.DEBUG if verbose else logging.INFO
     
-    # Configure the logging module
+    # Configure{resolved output dir} the logging module
     logging.basicConfig(
         level=log_level,
         format='%(asctime)s [%(levelname)s] %(message)s',
@@ -118,15 +118,23 @@ def main():
         try:
             files = earthaccess.download(results, resolved_output_dir)
         except:
-            logging.error(f"Error: Could not download data for {name}' between {start_date} and {end_date}. Forcing success anyway.")
+            logging.error(f"Error: Could not download data for {name} between {start_date} and {end_date}. Forcing success anyway.")
             sys.exit(0)
     else:
 
         try:
             files = earthaccess.download(results, resolved_output_dir)
+            [print(f) for f in files]
         except:
-            logging.error(f"Error: Could not download data for {name}' between {start_date} and {end_date}. This job FAILED.")
-            print(f"Error: Could not download data for {name}' between {start_date} and {end_date}. This job FAILED.")
+            logging.error(f"Error: Could not download data for {name} between {start_date} and {end_date}. This job FAILED.")
+            print(f"Error: Could not download data for {name} between {start_date} and {end_date}. This job FAILED.")
+            sys.exit(1)
+
+        try:
+            print ("adjust perms for all files in resolved output dir")
+        except:
+            logging.error(f"Error: Could not set permissions for data at {resolved_output_dir} between {start_date} and {end_date}. This job FAILED.")
+            print(f"Error: Could not set permissions for data at {resolved_output_dir} between {start_date} and {end_date}. This job FAILED.")
             sys.exit(1)
 
 if __name__ == "__main__":
