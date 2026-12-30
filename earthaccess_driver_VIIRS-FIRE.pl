@@ -27,13 +27,14 @@ BEGIN {
    use Getopt::Long;
 
 # Get options and arguments
-
+   
    $num_args=$#ARGV;
-   GetOptions  ('E:s',\$opt_E,
-		'P:s',\$opt_P,
-		'R:s',\$opt_R,
-		'O:s',\$opt_O,
-		'd:s',\$opt_d,
+   warn "DEBUG before GetOptions: ARGV = [@ARGV]\n";
+   my $ok = GetOptions  ('E=s',\$opt_E,
+		'P=s',\$opt_P,
+		'R=s',\$opt_R,
+		'O=s',\$opt_O,
+		'd=s',\$opt_d,
                 'a',\$opt_a,
                 'b',\$opt_b,
                 'f',\$opt_f,
@@ -45,6 +46,8 @@ BEGIN {
             	'sched_dir:s',\$sched_dir,
             	'sched_sts_fl:s',\$sched_sts_fl,
             	'sched_hs:s',\$sched_hs );
+
+warn "DEBUG after GetOptions (ok=$ok): leftover ARGV = [@ARGV]\n";
 
 # Processing environment
 
@@ -76,36 +79,6 @@ BEGIN {
       $RUN_CONFIG_FILE = "DEFAULT";
    }
 
-# Determination of start and end time from synoptic time input
-   if ( defined( $opt_t ) ) {
-	if ($opt_t eq '00') {
-		print "Time Window Centered on $opt_t Z./n";
-		$start_window = "T21:00:00Z";
-                $end_window = "T02:59:59Z";
-	}
-	elsif ($opt_t eq '06') {
-                print "Time Window Centered on $opt_t Z./n";
-                $start_window = "T03:00:00Z";
-                $end_window = "T08:59:59Z";
-	}
-	elsif ($opt_t eq '12') {
-                print "Time Window Centered on $opt_t Z./n";
-                $start_window = "T09:00:00Z";
-                $end_window = "T14:59:59Z";
-	}
-	elsif ($opt_t eq '18') {
-                print "Time Window Centered on $opt_t Z./n";
-                $start_window = "T15:00:00Z";
-                $end_window = "T20:59:59Z";
-	}
-
-   } else {
-	print "No Time Window defined. Pull for entire day $opt_d./n";
-        $start_window = "T00:00:00Z";
-        $end_window = "T23:59:59Z";
-
-   }
-
 
 #  If earthaccess_driver.pl is initiated by the scheduler, construct table
 # info. for "task_state" table of scheduler
@@ -119,15 +92,15 @@ BEGIN {
 
 # ID for the preprocessing run.
 
-$prep_ID = flk;
+$prep_ID = "flk";
 
 # Location for output listings
 
    if ( $opt_O ) { 
       system ("mkdir -p $opt_O");
       if ( -w "$opt_O" ) {
-        $listing_file    = "$opt_O/_$sched_id_${prep_ID}.$$.listing";
-        $listing_file_gz    = "$opt_O/$sched_id_${prep_ID}.$$.listing_gz";
+        $listing_file    = "$opt_O/${sched_id}_${prep_ID}.$$.listing";
+        $listing_file_gz    = "$opt_O/${sched_id}_${prep_ID}.$$.listing_gz";
         print "Standard output redirecting to $listing_file\n";
         open (STDOUT, ">$listing_file");
         open (STDERR, ">&" . STDOUT);
@@ -136,7 +109,7 @@ $prep_ID = flk;
         print "$0: WARNING: $opt_O is not writable for listing.\n";
       }
    }else{
-        $listing_file = "STDOUT"
+        $listing_file = "STDOUT";
    }
 
    if ( ${num_args} < 0 || $#ARGV != -1 ) {
@@ -306,13 +279,46 @@ if ( "$PREP_CONFIG_FILE" eq "DEFAULT" ) {
 # Set the date if it was not given.
 # If date was not given, adjust time back if we are running 18z after the 00z boundary.
 
-   if ( defined( $opt_d ) ) {
-      $process_date = $opt_d; 
-   } else {
-      ( $process_date, $current_time ) = z_time();
-   }
+if ( defined( $opt_d ) ) {
+	$process_date = $opt_d; 
+} 
 
-   $err_time = "${process_date}";
+else {
+	( $process_date, $current_time ) = z_time();
+}
+
+$err_time = "${process_date}";
+
+$start_window="T00:00:00Z";
+$end_window="T23:59:59Z";
+# Determination of start and end time from synoptic time input
+if ( defined( $opt_t ) ) {
+	if ( $opt_t eq '00' ) {
+                print "Time Window Centered on ${opt_t}Z.\n";
+                $start_window = "T21:00:00Z";
+                $end_window = "T02:59:59Z";
+                print "$start_window - $end_window\n";
+        }
+        elsif ($opt_t eq '06') {
+                print "Time Window Centered on ${opt_t}Z.\n";
+                $start_window = "T03:00:00Z";
+                $end_window = "T08:59:59Z";
+        }
+        elsif ($opt_t eq '12') {
+                print "Time Window Centered on ${opt_t}Z.\n";
+                $start_window = "T09:00:00Z";
+                $end_window = "T14:59:59Z";
+        }
+        elsif ($opt_t eq '18') {
+                print "Time Window Centered on ${opt_t}Z.\n";
+                $start_window = "T15:00:00Z";
+                $end_window = "T20:59:59Z";
+        }
+} 
+else {
+        print "No Time Window defined. Pull for entire day $opt_d.\n";
+
+}
 
 # Does the Prep_Config file exist?  If not, die.
 if ( ! -e "$PREP_CONFIG_FILE" ) {
@@ -391,27 +397,25 @@ print "Download $EARTHACCESS_TYPES for $process_date\n";
 module ("list");
 print "PYTHONPATH=$ENV{'PYTHONPATH'}\n";
 print "PATH=$ENV{'PATH'}\n";
+$start_tokens    = "%y4-%m2-%d2";
+$end_tokens      = "%y4-%m2-%d2";
 if ( $opt_t eq '00' ) {
-	($beg_date, $beg_time) = tick ("$process_date", "${opt_t}0000", -86400)
-	$start_tokens    = "%y4-%m2-%d2"
+	($beg_date, $beg_time) = tick ("$process_date", "${opt_t}0000", -86400);
 	$start_resolved  = token_resolve("${start_tokens}", $beg_date);
-	$start_date      = ${start_resolved}${start_window}
+	$start_date      = "${start_resolved}${start_window}";
 
-        $end_tokens      = "%y4-%m2-%d2"
         $end_resolved    = token_resolve("${end_tokens}", $process_date);
-        $end_date        = ${end_resolved}${end_window}
+        $end_date        = "${end_resolved}${end_window}";
 
 	print "start = $start_date\n end = $end_date\n";
 
 }
 else {
-        $start_tokens    = "%y4-%m2-%d2"
         $start_resolved  = token_resolve("${start_tokens}", $process_date);
-        $start_date      = ${start_resolved}${start_window}
-
-        $end_tokens      = "%y4-%m2-%d2"
+        $start_date      = "${start_resolved}${start_window}";
+	
         $end_resolved    = token_resolve("${end_tokens}", $process_date);
-        $end_date        = ${end_resolved}${end_window}
+        $end_date        = "${end_resolved}${end_window}";
 
         print "start = $start_date\n end = $end_date\n";
 
