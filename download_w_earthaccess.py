@@ -64,7 +64,7 @@ def main():
 
     setup_logging(args.verbose)
 
-    # Assuming date strings are in format "YYYY-MM-DD" or "YYYY-MM-DDTHH:MM:SS"
+    # Assuming date strings are in format "YYYY-MM-DD"
     try:
         # Grab just the first 10 characters (YYYY-MM-DD) for parsing
         dt_start = datetime.strptime(args.start_date[:10], "%Y-%m-%d")
@@ -74,10 +74,6 @@ def main():
         logging.error(f"Error parsing start date: {args.start_date}. Expected YYYY-MM-DD.")
         sys.exit(1)
 
-    # Format into Yyyyy/Mmm/Ddd (e.g., Y2026/M01/D05)
-    date_subdirs = dt_start.strftime("Y%Y/M%m/D%d")
-    
-    # 2. Create the resolved output directory
 
     # Load parameters from YAML
     config     = load_config(args.config)
@@ -86,17 +82,21 @@ def main():
     
     # Extract variables
     search_params = config.get('search_parameters', {})
-    dl_settings = config.get('download_settings', {})
-   
-    name = search_params.get('dataset_name')
-    output_dir = dl_settings.get('output_dir')
+    dl_settings   = config.get('download_settings', {})
+    file_format   = config.get('filename_format', {})
 
+    name          = search_params.get('dataset_name')
+    output_dir    = dl_settings.get('output_dir')
+    strip_timestamp  = file_format.get('strip_timestamp')
+    try:
+        subdir_format = dl_settings.get('subdir_format') 
+    except:
+        subdir_format = "Y%Y/M%m/D%d"
     # Resolve Output Directory
-    # Format into Yyyyy/Mmm/Ddd (e.g., Y2026/M01/D05)
-    date_subdirs = dt_start.strftime("Y%Y/M%m/D%d")
+    date_subdirs = dt_start.strftime(subdir_format)
     resolved_output_dir = os.path.join(output_dir, date_subdirs)
     os.makedirs(resolved_output_dir, exist_ok=True)
-
+    os.chmod(resolved_output_dir,0o755)
     
     # Validate required parameters exist
     if not all([name, output_dir]):
@@ -130,12 +130,20 @@ def main():
             print(f"Error: Could not download data for {name} between {start_date} and {end_date}. This job FAILED.")
             sys.exit(1)
 
-        try:
-            print ("adjust perms for all files in resolved output dir")
-        except:
-            logging.error(f"Error: Could not set permissions for data at {resolved_output_dir} between {start_date} and {end_date}. This job FAILED.")
-            print(f"Error: Could not set permissions for data at {resolved_output_dir} between {start_date} and {end_date}. This job FAILED.")
-            sys.exit(1)
+    try:
+        print ("adjust perms for all files in resolved output dir")
+        [os.chmod(f,0o644) for f in files]
+    except:
+        logging.error(f"Error: Could not set permissions for data at {resolved_output_dir} between {start_date} and {end_date}. This job FAILED.")
+        print(f"Error: Could not set permissions for data at {resolved_output_dir} between {start_date} and {end_date}. This job FAILED.")
+        sys.exit(1)
+
+    if (strip_timestamp):
+        for f in files:
+          name_array = os.path.basename(f).split('.')
+          new_name   = ".".join([name_array[0], name_array[1], name_array[2], name_array[4]])
+          new_f   = os.path.join(resolved_output_dir, new_name)
+          os.rename(f, new_f)
 
 if __name__ == "__main__":
     main()
